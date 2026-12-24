@@ -1,0 +1,40 @@
+local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+
+local Camera_Shake = {}
+
+Camera_Shake.Shake = function(Duration, Intensity)
+	local Start_Time = os.clock()
+	local Connection
+
+	Connection = RunService.RenderStepped:Connect(function()
+		local Elapsed = os.clock() - Start_Time
+
+		if Elapsed >= Duration then
+			Connection:Disconnect()
+			return
+		end
+
+		local Fade = 1 - Elapsed / Duration
+		local Humanoid = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+
+		if Humanoid then
+			Humanoid.CameraOffset = Vector3.new(
+				(math.random() - 0.5) * Intensity * Fade,
+				(math.random() - 0.5) * Intensity * Fade,
+				0
+			)
+		end
+	end)
+
+	task.delay(Duration, function()
+		local Humanoid = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+
+		if Humanoid then
+			Humanoid.CameraOffset = Vector3.zero
+		end
+	end)
+end
+
+return Camera_Shake
