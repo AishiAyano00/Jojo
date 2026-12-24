@@ -1,0 +1,26 @@
+local TweenService = game:GetService("TweenService")
+
+local Camera_Effect = {}
+
+function Camera_Effect:Tween(Effect, Steps, Duration, EasingStyle, EasingDirection)
+	for _, Goal in pairs(Steps) do
+		if not Effect.Parent then
+			return
+		end
+
+		local Tween = TweenService:Create(
+			Effect,
+			TweenInfo.new(
+				Duration or 0.4,
+				EasingStyle or Enum.EasingStyle.Linear,
+				EasingDirection or Enum.EasingDirection.Out
+			),
+			Goal
+		)
+
+		Tween:Play()
+		Tween.Completed:Wait()
+	end
+end
+
+return Camera_Effect
