@@ -4,7 +4,7 @@ local LocalPlayer = Players.LocalPlayer
 
 local Camera_Shake = {}
 
-Camera_Shake.Shake = function(Duration, Intensity)
+Camera_Shake:Shake = function(Duration, Intensity)
 	local Start_Time = os.clock()
 	local Connection
 
