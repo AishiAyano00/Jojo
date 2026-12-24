@@ -88,7 +88,7 @@ local function Play_Animation(ID, Speed, Time, Smoothing, Priority)
     return Safe_Call(function()
         ID = GetAnimID(ID)
 
-        local Humanoid = GetHumanoid(LocalPlayer)
+        local Humanoid = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
 
         if not ID or not Humanoid or not Humanoid.Parent then
             return
@@ -130,7 +130,7 @@ end
 
 function Anim:Anim_Stop(ID, Speed)
     return Safe_Call(function()
-        local Humanoid = GetHumanoid(LocalPlayer)
+        local Humanoid = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
 
         if not Humanoid or not Humanoid.Parent then
             return
@@ -165,11 +165,12 @@ function Anim:Animate(Props)
         local StopPrevious = Props.StopPrevious or false
         local ReturnCurrent = Props.ReturnCurrent or false
 
-        if not Id or not Local_Parts.Humanoid or not Local_Parts.Humanoid.Parent then
+        local Humanoid = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+
+        if not Id or not Humanoid or not Humanoid.Parent then
             return nil
         end
 
-        local Humanoid = Local_Parts.Humanoid
         local AnimationId = GetAnimID(Id)
 
         if not AnimationId then
@@ -184,7 +185,7 @@ function Anim:Animate(Props)
         for _, Track in pairs(Humanoid:GetPlayingAnimationTracks()) do
             if Track.Animation and Track.Animation.AnimationId == AnimationId then
                 Existing = Track
-                Insert(Matches, Track)
+                table.insert(Matches, Track)
             end
         end
 
