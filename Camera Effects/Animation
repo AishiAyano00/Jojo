@@ -1,0 +1,114 @@
+local Players = game:GetService("Players")
+local MarketplaceService = game:GetService("MarketplaceService")
+
+local LocalPlayer = Players.LocalPlayer
+local Cache = {}
+
+local Anim = {}
+
+local GetAnimID = function(Source)
+	if not Source or Source == "" then
+		return nil
+	end
+
+	local ID = tostring(Source):match("%d+")
+	if not ID then
+		return nil
+	end
+
+	if Cache[ID] then
+		return Cache[ID]
+	end
+
+	local Ok, Info = pcall(function()
+		return MarketplaceService:GetProductInfo(tonumber(ID), Enum.InfoType.Asset)
+	end)
+
+	if not Ok or not Info then
+		return ID
+	end
+
+	if Info.AssetTypeId == 24 then
+		Cache[ID] = ID
+	elseif Info.AssetTypeId == 61 then
+		local Success, Asset = pcall(function()
+			return game:GetObjects("rbxassetid://" .. ID)[1]
+		end)
+
+		if Success and Asset then
+			local Animation
+
+			if Asset:IsA("Animation") then
+				Animation = Asset
+			else
+				for _, Descendant in pairs(Asset:GetDescendants()) do
+					if Descendant:IsA("Animation") then
+						Animation = Descendant
+						break
+					end
+				end
+			end
+
+			if Animation and Animation.AnimationId then
+				Cache[ID] = tostring(Animation.AnimationId):match("%d+")
+			end
+
+			Asset:Destroy()
+		end
+	end
+
+	Cache[ID] = Cache[ID] or ID
+	return Cache[ID]
+end
+
+function Anim:Anim_Play(ID, Speed, Time, Smoothing)
+	ID = GetAnimID(ID)
+
+	if not ID or not GetHumanoid(LocalPlayer) or not GetHumanoid(LocalPlayer).Parent then
+		return
+	end
+
+	for _, Track in pairs(GetHumanoid(LocalPlayer):GetPlayingAnimationTracks()) do
+		if Track.Animation and Track.Animation.AnimationId:match("rbxassetid://" .. ID) then
+			Track:Stop()
+		end
+	end
+
+	local Animation = Instance.new("Animation")
+	Animation.AnimationId = "rbxassetid://" .. ID
+
+	local Playing = GetHumanoid(LocalPlayer):LoadAnimation(Animation)
+	Playing.Name = "Ignored"
+	Playing.Priority = Enum.AnimationPriority.Action4
+	Playing:Play(tonumber(Smoothing) or nil)
+	Playing:AdjustSpeed(tonumber(Speed) or 1)
+
+	if tonumber(Time) then
+		Playing.TimePosition = Time
+	end
+
+	Animation:Destroy()
+	return Playing
+end
+
+function Anim:Anim_Stop(ID, Speed)
+	if not GetHumanoid(LocalPlayer) or not GetHumanoid(LocalPlayer).Parent then
+		return
+	end
+
+	if ID then
+		ID = GetAnimID(ID)
+
+		if not ID then
+			return
+		end
+	end
+
+	for _, Track in pairs(GetHumanoid(LocalPlayer):GetPlayingAnimationTracks()) do
+		if not ID or (Track.Animation and Track.Animation.AnimationId:match("rbxassetid://" .. ID)) then
+			Track:Stop(Speed or nil)
+		end
+	end
+end
+
+return Anim
