@@ -6,12 +6,34 @@ local Cache = {}
 
 local Anim = {}
 
+local Create = function(Class, Properties)
+    local Object = Instance.new(Class)
+
+    for Property, Value in pairs(Properties or {}) do
+        Object[Property] = Value
+    end
+
+    return Object
+end
+
+local Safe_Call = function(Callback, Name)
+    local Success, Result = pcall(Callback)
+
+    if not Success then
+        warn("[" .. (Name or "Handler") .. "] " .. tostring(Result))
+        return nil
+    end
+
+    return Result
+end
+
 local GetAnimID = function(Source)
     if not Source or Source == "" then
         return nil
     end
 
     local ID = tostring(Source):match("%d+")
+
     if not ID then
         return nil
     end
@@ -58,39 +80,44 @@ local GetAnimID = function(Source)
     end
 
     Cache[ID] = Cache[ID] or ID
+
     return Cache[ID]
 end
 
 local function Play_Animation(ID, Speed, Time, Smoothing, Priority)
-    ID = GetAnimID(ID)
+    return Safe_Call(function()
+        ID = GetAnimID(ID)
 
-    local Humanoid = GetHumanoid(LocalPlayer)
+        local Humanoid = GetHumanoid(LocalPlayer)
 
-    if not ID or not Humanoid or not Humanoid.Parent then
-        return
-    end
-
-    for _, Track in pairs(Humanoid:GetPlayingAnimationTracks()) do
-        if Track.Animation and Track.Animation.AnimationId:match("rbxassetid://" .. ID) then
-            Track:Stop()
+        if not ID or not Humanoid or not Humanoid.Parent then
+            return
         end
-    end
 
-    local Animation = Instance.new("Animation")
-    Animation.AnimationId = "rbxassetid://" .. ID
+        for _, Track in pairs(Humanoid:GetPlayingAnimationTracks()) do
+            if Track.Animation and Track.Animation.AnimationId:match("rbxassetid://" .. ID) then
+                Track:Stop()
+            end
+        end
 
-    local Playing = Humanoid:LoadAnimation(Animation)
-    Playing.Name = "Ignored"
-    Playing.Priority = Priority
-    Playing:Play(tonumber(Smoothing) or nil)
-    Playing:AdjustSpeed(tonumber(Speed) or 1)
+        local Animation = Create("Animation", {
+            AnimationId = "rbxassetid://" .. ID
+        })
 
-    if tonumber(Time) then
-        Playing.TimePosition = Time
-    end
+        local Playing = Humanoid:LoadAnimation(Animation)
+        Playing.Name = "Ignored"
+        Playing.Priority = Priority
+        Playing:Play(tonumber(Smoothing) or nil)
+        Playing:AdjustSpeed(tonumber(Speed) or 1)
 
-    Animation:Destroy()
-    return Playing
+        if tonumber(Time) then
+            Playing.TimePosition = Time
+        end
+
+        Animation:Destroy()
+
+        return Playing
+    end, "Play_Animation")
 end
 
 function Anim:Anim_Play(ID, Speed, Time, Smoothing)
@@ -102,25 +129,114 @@ function Anim:Anim_Play_(ID, Speed, Time, Smoothing)
 end
 
 function Anim:Anim_Stop(ID, Speed)
-    local Humanoid = GetHumanoid(LocalPlayer)
+    return Safe_Call(function()
+        local Humanoid = GetHumanoid(LocalPlayer)
 
-    if not Humanoid or not Humanoid.Parent then
-        return
-    end
-
-    if ID then
-        ID = GetAnimID(ID)
-
-        if not ID then
+        if not Humanoid or not Humanoid.Parent then
             return
         end
-    end
 
-    for _, Track in pairs(Humanoid:GetPlayingAnimationTracks()) do
-        if not ID or (Track.Animation and Track.Animation.AnimationId:match("rbxassetid://" .. ID)) then
-            Track:Stop(Speed or nil)
+        if ID then
+            ID = GetAnimID(ID)
+
+            if not ID then
+                return
+            end
         end
-    end
+
+        for _, Track in pairs(Humanoid:GetPlayingAnimationTracks()) do
+            if not ID or (Track.Animation and Track.Animation.AnimationId:match("rbxassetid://" .. ID)) then
+                Track:Stop(Speed or nil)
+            end
+        end
+    end, "Anim_Stop")
+end
+
+function Anim:Animate(Props)
+    return Safe_Call(function()
+        Props = typeof(Props) == "table" and Props or {}
+
+        local Id = Props.Id
+        local Speed = tonumber(Props.Speed) or 1
+        local Priority = Props.Priority or "Action4"
+        local PlaySpeed = tonumber(Props.PlaySpeed)
+        local TimePosition = tonumber(Props.TimePosition)
+        local StopCurrent = Props.StopCurrent or false
+        local StopPrevious = Props.StopPrevious or false
+        local ReturnCurrent = Props.ReturnCurrent or false
+
+        if not Id or not Local_Parts.Humanoid or not Local_Parts.Humanoid.Parent then
+            return nil
+        end
+
+        local Humanoid = Local_Parts.Humanoid
+        local AnimationId = GetAnimID(Id)
+
+        if not AnimationId then
+            return nil
+        end
+
+        AnimationId = "rbxassetid://" .. AnimationId
+
+        local Existing = nil
+        local Matches = {}
+
+        for _, Track in pairs(Humanoid:GetPlayingAnimationTracks()) do
+            if Track.Animation and Track.Animation.AnimationId == AnimationId then
+                Existing = Track
+                Insert(Matches, Track)
+            end
+        end
+
+        if Existing then
+            if StopPrevious then
+                for _, Track in pairs(Matches) do
+                    Track:Stop()
+                end
+
+                return true
+            end
+
+            if StopCurrent then
+                Existing:Stop(PlaySpeed or 0.1)
+                return true
+            end
+
+            if ReturnCurrent then
+                return Existing
+            end
+
+            for _, Track in pairs(Matches) do
+                Track:Stop()
+            end
+        elseif StopCurrent then
+            return true
+        end
+
+        local Animation = Create("Animation", {
+            AnimationId = AnimationId
+        })
+
+        local Track = Humanoid:LoadAnimation(Animation)
+        Track.Name = "Ignored"
+
+        if type(Priority) == "number" then
+            Track.Priority = Priority
+        elseif Enum.AnimationPriority[Priority] then
+            Track.Priority = Enum.AnimationPriority[Priority]
+        end
+
+        Track:Play(PlaySpeed)
+        Track:AdjustSpeed(Speed)
+
+        if TimePosition then
+            Track.TimePosition = TimePosition
+        end
+
+        Animation:Destroy()
+
+        return Track
+    end, "Animate")
 end
 
 return Anim
